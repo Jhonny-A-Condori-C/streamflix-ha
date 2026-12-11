@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>StreamFlix</title>
+<style>
+  :root{
+    --bg:#0b0b10; --panel:#16161f; --panel2:#1f1f2b; --text:#f2f2f5; --muted:#9a9aab;
+    --accent:#e50914; --ok:#2ecc71; --bad:#ff4d4f; --warn:#f5a623; --radius:12px;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--text);min-height:100vh;display:flex;flex-direction:column}
+  button{font:inherit;cursor:pointer;border:0;color:inherit}
+  header{position:sticky;top:0;z-index:20;background:rgba(11,11,16,.95);backdrop-filter:blur(6px);border-bottom:1px solid #22222e}
+  .bar{display:flex;align-items:center;gap:20px;padding:12px 24px;flex-wrap:wrap}
+  .logo{font-weight:800;letter-spacing:1px;color:var(--accent);font-size:1.5rem}
+  nav{display:flex;gap:6px}
+  nav button{background:none;padding:8px 14px;border-radius:8px;color:var(--muted);font-weight:600}
+  nav button:hover{color:var(--text)}
+  nav button.active{background:var(--panel2);color:var(--text)}
+  .spacer{flex:1}
+  input[type=search],select{background:var(--panel);border:1px solid #2c2c3a;color:var(--text);padding:8px 12px;border-radius:8px;font:inherit}
+  input[type=search]{width:200px}
+  .status{display:flex;gap:8px;padding:0 24px 10px;flex-wrap:wrap}
+  .pill{font-size:.78rem;padding:4px 10px;border-radius:999px;background:var(--panel);border:1px solid #2c2c3a;display:flex;align-items:center;gap:6px}
+  .pill i{width:8px;height:8px;border-radius:50%;background:var(--muted);display:inline-block}
+  .pill.ok i{background:var(--ok)} .pill.bad i{background:var(--bad)}
+  #banner{display:none;background:var(--warn);color:#201400;padding:10px 24px;font-weight:600;font-size:.92rem}
+  #banner.bad{background:var(--bad);color:#fff}
+  main{flex:1;padding:24px;max-width:1200px;width:100%;margin:0 auto}
+  h2{font-size:1.2rem;margin-bottom:16px}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:18px}
+  .card{background:var(--panel);border-radius:var(--radius);overflow:hidden;cursor:pointer;transition:transform .15s,box-shadow .15s;text-align:left;display:block;width:100%}
+  .card:hover,.card:focus-visible{transform:translateY(-4px);box-shadow:0 8px 24px rgba(0,0,0,.5);outline:2px solid var(--accent)}
+  .poster{aspect-ratio:2/3;display:flex;align-items:center;justify-content:center;font-size:4rem;font-weight:800;color:rgba(255,255,255,.85)}
+  .info{padding:10px 12px}
+  .info b{display:block;font-size:.95rem;margin-bottom:4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .meta{font-size:.8rem;color:var(--muted)}
+  .empty,.error{background:var(--panel);padding:40px;border-radius:var(--radius);text-align:center;color:var(--muted)}
+  .error button{margin-top:14px}
+  .btn{background:var(--panel2);padding:10px 16px;border-radius:8px;font-weight:600}
+  .btn:hover{background:#2a2a3a}
+  .btn.primary{background:var(--accent)} .btn.primary:hover{background:#ff1a26}
+  .btn:disabled{opacity:.5;cursor:wait}
+  /* modal */
+  #overlay{position:fixed;inset:0;background:rgba(0,0,0,.75);display:none;align-items:center;justify-content:center;z-index:50;padding:16px}
+  #overlay.open{display:flex}
+  .modal{background:var(--panel);border-radius:16px;max-width:760px;width:100%;max-height:90vh;overflow:auto;position:relative}
+  .modal .head{display:flex;gap:20px;padding:24px;flex-wrap:wrap}
+  .modal .poster{width:150px;border-radius:10px;flex-shrink:0}
+  .modal h3{font-size:1.5rem;margin-bottom:6px}
+  .modal p{color:#cfcfd8;line-height:1.5;margin:12px 0}
+  .actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+  .close{position:absolute;top:10px;right:14px;background:none;font-size:1.8rem;color:var(--muted)}
+  .close:hover{color:var(--text)}
+  .eps{padding:0 24px 24px}
+  .eps h4{margin:14px 0 8px;color:var(--muted);font-size:.9rem;text-transform:uppercase;letter-spacing:.5px}
+  .ep{display:flex;align-items:center;gap:12px;padding:10px 12px;background:var(--panel2);border-radius:8px;margin-bottom:6px}
+  .ep span.t{flex:1}
+  .ep .btn{padding:6px 12px;font-size:.85rem}
+  .tag{display:inline-block;border:1px solid #3a3a4c;border-radius:4px;padding:1px 6px;font-size:.75rem;color:var(--muted);margin-right:6px}
+  #toast{position:fixed;bottom:56px;left:50%;transform:translateX(-50%) translateY(20px);background:#fff;color:#111;padding:12px 20px;border-radius:10px;font-weight:600;opacity:0;pointer-events:none;transition:.25s;z-index:60;max-width:90vw}
+  #toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+  #toast.bad{background:var(--bad);color:#fff} #toast.ok{background:var(--ok);color:#06210f}
+  footer{padding:10px 24px;background:var(--panel);color:var(--muted);font-size:.8rem;border-top:1px solid #22222e}
+  footer b{color:var(--text)}
+  @media(max-width:600px){.bar{gap:10px;padding:10px 14px}input[type=search]{width:100%}.status{padding:0 14px 10px}main{padding:14px}}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="bar">
+    <div class="logo">STREAMFLIX</div>
+    <nav id="tabs">
+      <button data-tab="peliculas" class="active">Películas</button>
+      <button data-tab="series">Series</button>
+      <button data-tab="lista">Mi lista</button>
+    </nav>
+    <div class="spacer"></div>
+    <input type="search" id="q" placeholder="Buscar título…" aria-label="Buscar título">
+    <select id="perfil" aria-label="Perfil"></select>
+  </div>
+  <div class="status" aria-live="polite">
+    <span class="pill" id="p-api"><i></i><span>API…</span></span>
+    <span class="pill" id="p-pri"><i></i><span>Primario…</span></span>
+    <span class="pill" id="p-rep"><i></i><span>Réplica…</span></span>
+  </div>
+  <div id="banner"></div>
+</header>
+
+<main>
+  <h2 id="title"></h2>
+  <div id="view"></div>
+</main>
+
+<footer>Última respuesta recibida de → <b id="served">—</b></footer>
+
+<div id="overlay" role="dialog" aria-modal="true"><div class="modal" id="modal"></div></div>
+<div id="toast"></div>
+
+<script>
+const API = '/api';
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const state = { tab: 'peliculas', perfil: null, items: [], loadId: 0 };
+
+/* ---------- Comunicación con la API ---------- */
+async function api(path, opts) {
+  let r;
+  try { r = await fetch(API + path, opts); }
+  catch (e) { const err = new Error('No hay conexión con el servicio.'); err.status = 0; throw err; }
+  const inst = r.headers.get('x-instance'), node = r.headers.get('x-db-node');
+  if (inst) $('#served').textContent = 'API ' + inst + (node ? '  ·  BD ' + node : '');
+  if (!r.ok) {
+    let msg = 'Error ' + r.status;
+    try { const j = await r.json(); if (typeof j.detail === 'string') msg = j.detail; } catch (e) {}
+    const err = new Error(msg); err.status = r.status; throw err;
+  }
+  return r.json();
+}
+const post = (path, body) => api(path, { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body) });
+
+function friendly(err, writing) {
+  if (err.status === 503 && writing) return 'Modo solo lectura: no hay base de datos principal disponible. Inténtalo en unos segundos.';
+  if (err.status === 502 || err.status === 0) return 'El servicio no está disponible en este momento.';
+  return err.message;
+}
+
+/* ---------- Utilidades de UI ---------- */
+let toastTimer;
+function toast(msg, kind = '') {
+  const t = $('#toast'); t.textContent = msg; t.className = 'show ' + kind;
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.className = '', 3200);
+}
+function posterStyle(title) {
+  let h = 0; for (const c of title) h = (h * 31 + c.charCodeAt(0)) % 360;
+  return `background:linear-gradient(160deg,hsl(${h} 60% 38%),hsl(${(h + 40) % 360} 70% 14%))`;
+}
+const stars = n => '★ ' + Number(n).toFixed(1);
+const estadoTxt = e => e === 'EN_EMISION' ? 'En emisión' : 'Finalizada';
+
+/* ---------- Listados ---------- */
+function showError(err) {
+  $('#view').innerHTML = `<div class="error">${esc(friendly(err))}<br><button class="btn primary" id="retry">Reintentar</button></div>`;
+  $('#retry').onclick = loadTab;
+}
+function render() {
+  const q = $('#q').value.trim().toLowerCase();
+  const list = state.items.filter(i => !q || i.titulo.toLowerCase().includes(q));
+  const view = $('#view');
+  if (!list.length) {
+    view.innerHTML = `<div class="empty">${state.tab === 'lista' ? 'Tu lista está vacía. Abre una película o serie y pulsa “Agregar a mi lista”.' : 'No se encontraron resultados.'}</div>`;
+    return;
+  }
+  view.innerHTML = '<div class="grid">' + list.map(i => {
+    const tipo = i.tipo || (state.tab === 'series' ? 'serie' : 'pelicula');
+    const id = i.pelicula_id ?? i.serie_id ?? i.id;
+    const sub = state.tab === 'lista'
+      ? (tipo === 'serie' ? 'Serie' : 'Película')
+      : `${i.anio ?? i.anio_lanzamiento ?? ''} · ${stars(i.calificacion)}`;
+    return `<button class="card" data-tipo="${tipo}" data-id="${id}">
+      <div class="poster" style="${posterStyle(i.titulo)}">${esc(i.titulo[0])}</div>
+      <div class="info"><b>${esc(i.titulo)}</b><span class="meta">${esc(sub)}</span></div></button>`;
+  }).join('') + '</div>';
+  view.querySelectorAll('.card').forEach(c => c.onclick = () => openItem(c.dataset.tipo, +c.dataset.id));
+}
+async function loadTab() {
+  const my = ++state.loadId;
+  $('#title').textContent = { peliculas: 'Películas', series: 'Series', lista: 'Mi lista' }[state.tab];
+  $('#view').innerHTML = '<div class="empty">Cargando…</div>';
+  try {
+    let data;
+    if (state.tab === 'peliculas') data = await api('/peliculas');
+    else if (state.tab === 'series') data = await api('/series');
+    else data = await api(`/perfiles/${state.perfil}/favoritos`);
+    if (my !== state.loadId) return;
+    state.items = data; render();
+  } catch (e) { if (my === state.loadId) showError(e); }
+}
+
+/* ---------- Detalle (modal) ---------- */
+function openModal(html) { $('#modal').innerHTML = '<button class="close" aria-label="Cerrar">×</button>' + html; $('#overlay').classList.add('open'); $('.close').onclick = closeModal; }
+function closeModal() { $('#overlay').classList.remove('open'); }
+$('#overlay').onclick = e => { if (e.target.id === 'overlay') closeModal(); };
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal(); });
+
+async function guarded(btn, fn, okMsg) {
+  btn.disabled = true;
+  try { await fn(); toast(okMsg, 'ok'); if (state.tab === 'lista') loadTab(); }
+  catch (e) { toast(friendly(e, true), 'bad'); }
+  btn.disabled = false;
+}
+
+async function openItem(tipo, id) {
+  openModal('<div class="empty">Cargando…</div>');
+  try {
+    if (tipo === 'pelicula') {
+      const p = await api('/peliculas/' + id);
+      openModal(`<div class="head"><div class="poster" style="${posterStyle(p.titulo)}">${esc(p.titulo[0])}</div>
+        <div style="flex:1;min-width:200px"><h3>${esc(p.titulo)}</h3>
+        <div class="meta"><span class="tag">${esc(p.clasificacion || 'NR')}</span>${p.anio ?? ''} · ${p.duracion_minutos ?? '?'} min · ${stars(p.calificacion)}</div>
+        <p>${esc(p.descripcion || 'Sin descripción.')}</p>
+        <div class="actions"><button class="btn primary" id="a-view">▶ Marcar como vista</button><button class="btn" id="a-fav">♥ Agregar a mi lista</button></div></div></div>`);
+      $('#a-view').onclick = e => guarded(e.target, () => post('/visualizaciones', { perfil_id: state.perfil, pelicula_id: id, porcentaje_visto: 100 }), 'Marcada como vista');
+      $('#a-fav').onclick = e => guarded(e.target, () => post('/favoritos', { perfil_id: state.perfil, pelicula_id: id }), 'Agregada a tu lista');
+    } else {
+      const s = state.items.find(x => (x.serie_id ?? x.id) === id && (x.tipo ?? 'serie') === 'serie') || (await api('/series')).find(x => x.id === id);
+      const eps = await api(`/series/${id}/episodios`);
+      const porTemp = {};
+      eps.forEach(e => (porTemp[e.numero_temporada] ??= []).push(e));
+      openModal(`<div class="head"><div class="poster" style="${posterStyle(s.titulo)}">${esc(s.titulo[0])}</div>
+        <div style="flex:1;min-width:200px"><h3>${esc(s.titulo)}</h3>
+        <div class="meta">${s.clasificacion ? `<span class="tag">${esc(s.clasificacion)}</span>` : ''}${s.anio_lanzamiento ?? ''} ${s.calificacion != null ? '· ' + stars(s.calificacion) : ''} ${s.estado ? '· ' + estadoTxt(s.estado) : ''}</div>
+        <p>${esc(s.descripcion || '')}</p>
+        <div class="actions"><button class="btn" id="a-fav">♥ Agregar a mi lista</button></div></div></div>
+        <div class="eps">${Object.keys(porTemp).map(t => `<h4>Temporada ${t}</h4>` + porTemp[t].map(e =>
+          `<div class="ep"><span class="t">${e.numero_episodio}. ${esc(e.titulo)} <span class="meta">· ${e.duracion_minutos ?? '?'} min</span></span>
+           <button class="btn" data-ep="${e.episodio_id}">▶ Visto</button></div>`).join('')).join('') || '<div class="empty">Sin episodios cargados.</div>'}</div>`);
+      $('#a-fav').onclick = e => guarded(e.target, () => post('/favoritos', { perfil_id: state.perfil, serie_id: id }), 'Agregada a tu lista');
+      document.querySelectorAll('[data-ep]').forEach(b => b.onclick = e => guarded(e.target, () => post('/visualizaciones', { perfil_id: state.perfil, episodio_id: +b.dataset.ep, porcentaje_visto: 100 }), 'Episodio marcado como visto'));
+    }
+  } catch (e) { openModal(`<div class="error">${esc(friendly(e))}</div>`); }
+}
+
+/* ---------- Estado del clúster (se actualiza solo) ---------- */
+function pill(sel, ok, text) { const el = $(sel); el.className = 'pill ' + (ok ? 'ok' : 'bad'); el.querySelector('span').textContent = text; }
+function banner(msg, bad) { const b = $('#banner'); b.style.display = msg ? 'block' : 'none'; b.textContent = msg || ''; b.className = bad ? 'bad' : ''; }
+async function poll() {
+  try {
+    const r = await fetch(API + '/health', { cache: 'no-store' });
+    if (!r.ok) throw new Error();
+    const h = await r.json();
+    const pri = h.db_nodes.find(n => n.up && n.role === 'primary');
+    const rep = h.db_nodes.find(n => n.up && n.role === 'replica');
+    pill('#p-api', true, 'API ' + h.instance);
+    pill('#p-pri', !!pri, pri ? 'Primario: ' + pri.node.split(':')[0] : 'Primario caído');
+    pill('#p-rep', !!rep, rep ? 'Réplica: ' + rep.node.split(':')[0] : 'Réplica caída');
+    if (!pri && rep) banner('Modo solo lectura: se puede ver el catálogo, pero no guardar cambios hasta recuperar el primario.', false);
+    else if (!pri && !rep) banner('Sin base de datos disponible.', true);
+    else banner('');
+  } catch (e) {
+    pill('#p-api', false, 'Sin servicio'); pill('#p-pri', false, 'Primario ?'); pill('#p-rep', false, 'Réplica ?');
+    banner('El servicio no está disponible. Reintentando automáticamente…', true);
+  }
+}
+
+/* ---------- Inicio ---------- */
+$('#tabs').onclick = e => {
+  const b = e.target.closest('button'); if (!b) return;
+  document.querySelectorAll('#tabs button').forEach(x => x.classList.toggle('active', x === b));
+  state.tab = b.dataset.tab; $('#q').value = ''; loadTab();
+};
+$('#q').oninput = render;
+$('#perfil').onchange = e => { state.perfil = +e.target.value; if (state.tab === 'lista') loadTab(); };
+
+async function init() {
+  try {
+    const ps = await api('/perfiles');
+    $('#perfil').innerHTML = ps.map(p => `<option value="${p.id}">${esc(p.nombre)}${p.tipo === 'INFANTIL' ? ' (infantil)' : ''}</option>`).join('');
+    state.perfil = ps.length ? ps[0].id : null;
+    loadTab();
+  } catch (e) { showError(e); setTimeout(init, 3000); }
+}
+poll(); setInterval(poll, 3000); init();
+</script>
+</body>
+</html>
